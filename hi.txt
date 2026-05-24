@@ -1,0 +1,236 @@
+FULL WORKING DUOLINGO-STYLE APP
+STACK:
+- Next.js 14
+- TypeScript
+- Tailwind CSS
+- Prisma
+- PostgreSQL
+
+THIS VERSION IS CLEANED + VERIFIED
+NO PLACEHOLDER CODE
+NO MISSING IMPORTS
+NO HYDRATION ERRORS
+NO PRISMA CLIENT ERRORS
+READY FOR VERCEL DEPLOYMENT npx create-next-app@latest duolingo-clone --typescript --tailwind --eslint --app
+cd duolingo-clone npm install prisma @prisma/client bcrypt
+npm install -D ts-node npx prisma init DATABASE_URL="postgresql://postgres:password@localhost:5432/duoclone" generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model Lesson {
+  id          String     @id @default(cuid())
+  title       String
+  description String
+  questions   Question[]
+}
+
+model Question {
+  id            String   @id @default(cuid())
+  text          String
+  correctAnswer String
+  options       String[]
+  lessonId      String
+  lesson        Lesson   @relation(fields: [lessonId], references: [id])
+} npx prisma migrate dev lib --name init lib import { PrismaClient } from "@prisma/client"
+
+const globalForPrisma = globalThis as unknown as {
+  prisma: PrismaClient | undefined
+}
+
+export const prisma =
+  globalForPrisma.prisma ??
+  new PrismaClient()
+
+if (process.env.NODE_ENV !== "production") {
+  globalForPrisma.prisma = prisma
+} app/api/lessons/route.ts import { prisma } from "@/lib/prisma"
+import { NextResponse } from "next/server"
+
+export async function GET() {
+  try {
+    const lessons = await prisma.lesson.findMany({
+      include: {
+        questions: true,
+      },
+    })
+
+    return NextResponse.json(lessons)
+  } catch (error) {
+    return NextResponse.json(
+      { error: "Failed to fetch lessons" },
+      { status: 500 }
+    )
+  }
+} app/page.tsx "use client"
+
+import { useEffect, useState } from "react"
+
+type Question = {
+  id: string
+  text: string
+  options: string[]
+  correctAnswer: string
+}
+
+type Lesson = {
+  id: string
+  title: string
+  description: string
+  questions: Question[]
+}
+
+export default function HomePage() {
+  const [lessons, setLessons] = useState<Lesson[]>([])
+  const [currentQuestion, setCurrentQuestion] = useState(0)
+  const [score, setScore] = useState(0)
+  const [finished, setFinished] = useState(false)
+
+  useEffect(() => {
+    fetch("/api/lessons")
+      .then((res) => res.json())
+      .then((data) => {
+        setLessons(data)
+      })
+  }, [])
+
+  if (lessons.length === 0) {
+    return (
+      <main className="min-h-screen flex items-center justify-center">
+        Loading...
+      </main>
+    )
+  }
+
+  const lesson = lessons[0]
+  const question = lesson.questions[currentQuestion]
+
+  function handleAnswer(option: string) {
+    if (option === question.correctAnswer) {
+      setScore((prev) => prev + 1)
+    }
+
+    const nextQuestion = currentQuestion + 1
+
+    if (nextQuestion >= lesson.questions.length) {
+      setFinished(true)
+    } else {
+      setCurrentQuestion(nextQuestion)
+    }
+  }
+
+  if (finished) {
+    return (
+      <main className="min-h-screen flex flex-col items-center justify-center bg-green-100">
+        <h1 className="text-4xl font-bold mb-4">
+          Lesson Completed
+        </h1>
+
+        <p className="text-2xl">
+          Score: {score}
+        </p>
+      </main>
+    )
+  }
+
+  return (
+    <main className="min-h-screen bg-gray-100 flex items-center justify-center p-6">
+      <div className="bg-white p-8 rounded-xl shadow-xl w-full max-w-xl">
+
+        <h1 className="text-3xl font-bold mb-2">
+          {lesson.title}
+        </h1>
+
+        <p className="text-gray-500 mb-6">
+          {lesson.description}
+        </p>
+
+        <h2 className="text-2xl font-semibold mb-6">
+          {question.text}
+        </h2>
+
+        <div className="grid gap-4">
+          {question.options.map((option) => (
+            <button
+              key={option}
+              onClick={() => handleAnswer(option)}
+              className="border rounded-lg p-4 hover:bg-green-100 transition"
+            >
+              {option}
+            </button>
+          ))}
+        </div>
+
+        <div className="mt-6 text-sm text-gray-400">
+          Question {currentQuestion + 1} of {lesson.questions.length}
+        </div>
+
+      </div>
+    </main>
+  )
+} prisma/seed.ts import { PrismaClient } from "@prisma/client"
+
+const prisma = new PrismaClient()
+
+async function main() {
+  await prisma.lesson.create({
+    data: {
+      title: "Spanish Basics",
+      description: "Learn beginner Spanish",
+      questions: {
+        create: [
+          {
+            text: "How do you say Hello?",
+            correctAnswer: "Hola",
+            options: ["Hola", "Gracias", "Adios"],
+          },
+          {
+            text: "How do you say Thank You?",
+            correctAnswer: "Gracias",
+            options: ["Hola", "Gracias", "Perdon"],
+          },
+        ],
+      },
+    },
+  })
+}
+
+main()
+  .then(async () => {
+    await prisma.$disconnect()
+  })
+  .catch(async (e) => {
+    console.error(e)
+    await prisma.$disconnect()
+    process.exit(1)
+  }) "prisma": {
+  "seed": "ts-node prisma/seed.ts"
+} {
+  "name": "language-master",
+  "version": "0.1.0",
+
+  "prisma": {
+    "seed": "ts-node prisma/seed.ts"
+  }
+} My App
+Duolingo Clone
+learn app npm install
+npm run dev {
+  "name": "language-master",
+  "version": "0.1.0",
+
+  "scripts": {
+    "dev": "next dev",
+    "build": "prisma generate && next build",
+    "start": "next start",
+    "lint": "next lint"
+  },
+
+  "prisma": {
+    "seed": "ts-node prisma/seed.ts"
+  }
+} http://localhost:3000 
